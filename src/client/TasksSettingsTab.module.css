@@ -1,6 +1,5 @@
-/* Collapsible card shell, mirroring the shipped plugin cards. */
+/* Collapsible management surface inside the Polling tasks tab. */
 .card {
-  list-style: none;
   border: 1px solid var(--dsw-alias-border-l2);
   border-radius: 12px;
   background: var(--dsw-alias-bg-layer-3);

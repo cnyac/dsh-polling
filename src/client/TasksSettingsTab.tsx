@@ -1,7 +1,5 @@
 /**
- * Polling tasks settings card: a collapsible card in the "插件配置" tab —
- * the header names the plugin like the shipped cards, expanding reveals the
- * full task management page (list, create, edit, run).
+ * Polling tasks management page contributed as its own Plugins settings tab.
  * @module dsh-polling/client
  */
 
@@ -65,9 +63,9 @@ export interface TasksSettingsTabInjected {
   readonly api: IApiClient
 }
 
-/** Full props for the settings card. */
+/** Full props for the polling management tab. */
 export type TasksSettingsTabProps =
-  PropsRuntime<'settings.plugin.item'>
+  PropsRuntime<'settings.plugins.tab'>
   & PropsLocale<typeof NS>
   & TasksSettingsTabInjected
 
@@ -119,9 +117,9 @@ function optionalTrim(value: string): string | undefined {
 }
 
 /**
- * The polling tasks settings card.
+ * The polling tasks management tab.
  * @param props - slot currency, translator, and the RPC client.
- * @returns the collapsible card.
+ * @returns the collapsible management surface.
  */
 export function TasksSettingsTab({ t, rpc, api }: TasksSettingsTabProps) {
   const [open, setOpen] = useState(false)
@@ -282,7 +280,7 @@ export function TasksSettingsTab({ t, rpc, api }: TasksSettingsTabProps) {
 
   if (loadError !== undefined) {
     return (
-      <li className={`${css.card} ${open ? css.cardOpen : ''}`}>
+      <div className={`${css.card} ${open ? css.cardOpen : ''}`}>
         <button
           type="button"
           className={css.header}
@@ -307,12 +305,12 @@ export function TasksSettingsTab({ t, rpc, api }: TasksSettingsTabProps) {
             </div>
           )
           : null}
-      </li>
+      </div>
     )
   }
 
   return (
-    <li className={`${css.card} ${open ? css.cardOpen : ''}`}>
+    <div className={`${css.card} ${open ? css.cardOpen : ''}`}>
       <button
         type="button"
         className={css.header}
@@ -440,6 +438,6 @@ export function TasksSettingsTab({ t, rpc, api }: TasksSettingsTabProps) {
           </div>
         )
         : null}
-    </li>
+    </div>
   )
 }

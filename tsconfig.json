@@ -43,6 +43,7 @@
       "@deepseek-ai/dsh-client-runtime": ["../../../Apps/DeepSeek/deepseek-harness/packages/client/runtime/lib/types/index.d.ts"],
       "@deepseek-ai/dsh-client-runtime/client": ["../../../Apps/DeepSeek/deepseek-harness/packages/client/runtime/lib/types/client/index.d.ts"],
       "@deepseek-ai/dsh-client-ui-slots": ["../../../Apps/DeepSeek/deepseek-harness/packages/client/ui-slots/lib/types/index.d.ts"],
+      "@deepseek-ai/dsh-client-ui-settings/client": ["../../../Apps/DeepSeek/deepseek-harness/packages/client/ui-settings/lib/types/client/index.d.ts"],
       "@deepseek-ai/dsh-client-ui-settings-plugins/client": ["../../../Apps/DeepSeek/deepseek-harness/packages/client/ui-settings-plugins/lib/types/client/index.d.ts"],
       "@deepseek-ai/dsh-client-ui-conversation/client": ["../../../Apps/DeepSeek/deepseek-harness/packages/client/ui-conversation/lib/types/client/index.d.ts"],
       "@deepseek-ai/dsh-client-ui-primitives": ["../../../Apps/DeepSeek/deepseek-harness/packages/client/ui-primitives/lib/types/index.d.ts"],

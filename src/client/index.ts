@@ -10,7 +10,7 @@ import type { ClientContext } from '@deepseek-ai/dsh-client-runtime/client'
 import type { ConnectionHandle, IApiClient } from '@deepseek-ai/dsh-client-connection/client'
 import type { ClientConnectionRpc } from '@deepseek-ai/dsh-client-connection/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
-import type {} from '@deepseek-ai/dsh-client-ui-settings-plugins/client'
+import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
 import { TaskAction, type TaskActionInjected } from './TaskAction.tsx'
 import { TasksSettingsTab, type TasksSettingsTabInjected } from './TasksSettingsTab.tsx'
 import { en, NS, zh, type PollingKey } from './locales.ts'
@@ -40,14 +40,14 @@ export function apply(ctx: ClientContext): void {
   const rpc: ClientConnectionRpc = connection.rpc
   const api: IApiClient = connection.api
 
-  // Settings → Plugins → "插件配置" tab: one card owning the polling task
-  // management page (list, create, edit, run). Cards are the section's
-  // first-class shape for plugin-owned surfaces.
-  ctx.slots.inject('settings.plugin.item', () => ctx.slots.register({
-    name: 'settings.plugin.item',
+  // Polling is a task-management surface rather than a settings namespace.
+  // Since rc.8, settings.plugin.item is keyed strictly by settings namespace,
+  // so the complete management page belongs in its own Plugins tab.
+  ctx.slots.inject('settings.plugins.tab', () => ctx.slots.register({
+    name: 'settings.plugins.tab',
     id: 'polling-tasks',
-    // After the shipped bash (0), agent-loop (10), and web-search (20) cards.
-    order: 30,
+    order: 20,
+    label: () => ctx.locale.bind(NS)('card.title'),
     locale: NS,
     inject: (): TasksSettingsTabInjected => ({ rpc, api }),
   }, TasksSettingsTab))
