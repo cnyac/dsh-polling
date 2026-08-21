@@ -13,17 +13,31 @@
 
 任务执行很安静：在它自己的会话里进行，不会打断你正在聊的天；过程和结果就是那段对话记录，随时打开看看，还能插句话指挥它。
 
+## 界面预览
+
+在设置里集中查看任务、搜索、立即执行或进入编辑页：
+
+![轮询任务列表](docs/images/task-list.png)
+
+编辑页把时间、模式、模型和任务内容放在一处；模式列表会自动包含 Harness 中新增的自定义模式：
+
+![轮询任务编辑页](docs/images/task-editor.png)
+
+打开任意轮询会话，顶部的「轮询任务」入口可以快速查看状态、立即执行或编辑：
+
+![会话顶部的轮询任务快捷面板](docs/images/session-controls.png)
+
 ## 安装
 
 需要先装好 `dsh` CLI 并运行过 `dsh web`。然后一条命令：
 
 ```bash
-dsh plugin --profile web add dsh-polling
+dsh plugin --profile web add github:cnyac/dsh-polling
 ```
 
 重启 `dsh web`，侧边栏就会出现「轮询」工作区。
 
-> 也可以从 GitHub 安装（`dsh plugin --profile web add github:cnyac/dsh-polling`）或本地 tarball 安装。GitHub 方式第一次会提示你"允许构建"，按提示确认一次即可。
+> GitHub 方式第一次会提示你“允许构建”，按提示确认一次即可。也可以从 [Releases](https://github.com/cnyac/dsh-polling/releases) 下载 tarball 后本地安装。
 
 ## 开始用
 
@@ -102,7 +116,7 @@ npm pack                         # 产出可分发的 tarball
 
 任务的模式列表直接读取当前 Harness 的 Agent 预设，因此系统内置模式和用户新增的自定义模式都可以选择。刚新增模式后，再打开新建或编辑面板即可刷新列表。
 
-设计文档见 [DESIGN.md](DESIGN.md)。有问题或想法，欢迎在 [Issues](https://github.com/cnyac/dsh-polling/issues) 或[官方社区帖子](https://github.com/deepseek-ai/deepseek-harness/discussions/1006)里聊。
+设计文档见 [DESIGN.md](DESIGN.md)，版本变化见 [CHANGELOG.md](CHANGELOG.md)。有问题或想法，欢迎在 [Issues](https://github.com/cnyac/dsh-polling/issues) 或[官方社区帖子](https://github.com/deepseek-ai/deepseek-harness/discussions/1006)里聊。
 
 ## 许可证
 
