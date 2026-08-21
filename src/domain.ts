@@ -35,6 +35,8 @@ export interface PollingTask {
   readonly description: string
   /** Natural-language step instructions delivered to the model on each run. */
   readonly prompt: string
+  /** Agent preset selected when the task session was created. */
+  readonly agentPreset?: string
   /** Provider route override for this task's runs (absent = deployment default). */
   readonly provider?: string
   /** Model id override for this task's runs (absent = deployment default). */
@@ -117,6 +119,7 @@ export interface PollingTaskInput {
   readonly cron: string
   readonly description?: string
   readonly prompt: string
+  readonly agentPreset?: string
   readonly timeZone?: string
   readonly provider?: string
   readonly model?: string
@@ -129,6 +132,7 @@ export interface ValidatedPollingTaskInput {
   readonly cron: string
   readonly description: string
   readonly prompt: string
+  readonly agentPreset?: string
   readonly timeZone?: string
   readonly provider?: string
   readonly model?: string
@@ -192,6 +196,9 @@ export function validateTaskInput(input: PollingTaskInput): ValidatedPollingTask
     cron: input.cron.trim(),
     description: (input.description ?? '').trim(),
     prompt,
+    ...input.agentPreset === undefined || input.agentPreset.trim() === ''
+      ? {}
+      : { agentPreset: input.agentPreset.trim() },
     ...input.timeZone === undefined ? {} : { timeZone: input.timeZone },
     ...input.provider === undefined ? {} : { provider: input.provider.trim() },
     ...input.model === undefined ? {} : { model: input.model.trim() },
@@ -308,6 +315,7 @@ export function createTaskRecord(
     enabled: input.enabled,
     createdAt: nowIso,
     updatedAt: nowIso,
+    ...input.agentPreset === undefined ? {} : { agentPreset: input.agentPreset },
     ...input.timeZone === undefined ? {} : { timeZone: input.timeZone },
     ...input.provider === undefined ? {} : { provider: input.provider },
     ...input.model === undefined ? {} : { model: input.model },

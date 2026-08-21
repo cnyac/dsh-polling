@@ -52,13 +52,14 @@ export function taskAgentOptions(
 function mountPreset(
   ctx: Context,
   sessionId: SessionId,
+  taskPreset?: string,
 ): (agentCtx: Context) => Promise<void> {
   return async (agentCtx: Context): Promise<void> => {
     const presets = ctx.get('agentPresets')
     if (presets === undefined) return
-    let presetId: string | undefined
+    let presetId = taskPreset
     const persistence = ctx.get('sessionPersistence')
-    if (persistence !== undefined) {
+    if (presetId === undefined && persistence !== undefined) {
       try {
         const inspected = await persistence.inspect(sessionId)
         presetId = resolveSessionPreset({
@@ -302,7 +303,7 @@ export class PollingScheduler {
     const handle = await this.ctx.agents.resume({
       resumeSessionId: sessionId,
       agentOptions: taskAgentOptions(task, defaultAgentOptions(this.ctx)),
-      setup: mountPreset(this.ctx, sessionId),
+      setup: mountPreset(this.ctx, sessionId, task.agentPreset),
     })
     // Re-pin the task name as the session title: sessions created before the
     // pinning fix (or renamed while idle) get their authoritative title now.
@@ -325,7 +326,10 @@ export class PollingScheduler {
         this.ctx,
         freshId,
         this.pollingDir,
-        taskAgentOptions(task, defaultAgentOptions(this.ctx)),
+        {
+          ...taskAgentOptions(task, defaultAgentOptions(this.ctx)),
+          ...task.agentPreset === undefined ? {} : { agentPreset: task.agentPreset },
+        },
       )
       pinSessionTitle(this.ctx, agent.session, task.name)
       const { workspace } = await ensurePollingWorkspace(this.ctx, this.pollingDir)

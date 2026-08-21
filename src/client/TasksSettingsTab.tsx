@@ -9,6 +9,7 @@ import type { ModelProviderGroup } from '@deepseek-ai/dsh-client-connection/clie
 import type { PropsLocale, PropsRuntime, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import { ScheduleBuilder, summarizeCron } from './ScheduleBuilder.tsx'
 import { loadModelGroups, modelOptions, selectedProviderOf } from './model-catalog.ts'
+import { loadPresetOptions, presetLabel, type AgentPresetOption } from './preset-catalog.ts'
 import { NS, type PollingKey } from './locales.ts'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import css from './TasksSettingsTab.module.css'
@@ -24,6 +25,7 @@ export interface ClientTaskView {
   readonly model?: string
   readonly description: string
   readonly prompt: string
+  readonly agentPreset?: string
   readonly enabled: boolean
   readonly createdAt: string
   readonly updatedAt: string
@@ -38,6 +40,7 @@ export interface ClientTaskInput {
   readonly cron: string
   readonly description?: string
   readonly prompt: string
+  readonly agentPreset?: string
   readonly timeZone?: string
   readonly provider?: string
   readonly model?: string
@@ -95,6 +98,7 @@ function emptyDraft(): Draft {
     cron: '*/30 9-18 * * *',
     description: '',
     prompt: '',
+    agentPreset: '',
     model: '',
     enabled: true,
   }
@@ -106,6 +110,7 @@ interface Draft {
   cron: string
   description: string
   prompt: string
+  agentPreset: string
   model: string
   enabled: boolean
 }
@@ -131,12 +136,22 @@ export function TasksSettingsTab({ t, rpc, api }: TasksSettingsTabProps) {
   const [editing, setEditing] = useState<ClientTaskView | 'new' | null>(null)
   const [draft, setDraft] = useState<Draft>(emptyDraft)
   const [modelGroups, setModelGroups] = useState<readonly ModelProviderGroup[]>([])
+  const [presetOptions, setPresetOptions] = useState<readonly AgentPresetOption[]>([])
 
   /** Load the provider-grouped model catalog once (uses the most recent session). */
   useEffect(() => {
     let cancelled = false
     void loadModelGroups(api).then(groups => {
       if (!cancelled) setModelGroups(groups)
+    })
+    return () => { cancelled = true }
+  }, [api])
+
+  /** Load the healthy Harness modes from the live agent-preset roster. */
+  useEffect(() => {
+    let cancelled = false
+    void loadPresetOptions(api).then(options => {
+      if (!cancelled) setPresetOptions(options)
     })
     return () => { cancelled = true }
   }, [api])
@@ -208,6 +223,7 @@ export function TasksSettingsTab({ t, rpc, api }: TasksSettingsTabProps) {
       cron: draft.cron.trim(),
       description: draft.description.trim(),
       prompt: draft.prompt.trim(),
+      ...(optionalTrim(draft.agentPreset) === undefined ? {} : { agentPreset: draft.agentPreset.trim() }),
       ...(provider === undefined ? {} : { provider }),
       ...(model === undefined ? {} : { model }),
       enabled: draft.enabled,
@@ -260,6 +276,7 @@ export function TasksSettingsTab({ t, rpc, api }: TasksSettingsTabProps) {
       cron: task.cron,
       description: task.description,
       prompt: task.prompt,
+      agentPreset: task.agentPreset ?? '',
       model: task.model ?? '',
       enabled: task.enabled,
     })
@@ -269,7 +286,9 @@ export function TasksSettingsTab({ t, rpc, api }: TasksSettingsTabProps) {
   const startNew = (): void => {
     setError(undefined)
     setNotice(undefined)
-    setDraft(emptyDraft())
+    const draft = emptyDraft()
+    const defaultPreset = presetOptions.find(option => option.isDefault)
+    setDraft({ ...draft, agentPreset: defaultPreset?.id ?? presetOptions[0]?.id ?? '' })
     setEditing('new')
   }
 
@@ -354,6 +373,30 @@ export function TasksSettingsTab({ t, rpc, api }: TasksSettingsTabProps) {
               />
             </div>
             <label className={css.field}>
+              <span>{t('editor.mode')}</span>
+              <select
+                value={draft.agentPreset}
+                disabled={editing !== 'new'}
+                title={editing === 'new' ? undefined : t('editor.modeImmutable')}
+                onChange={event => setDraft({ ...draft, agentPreset: event.target.value })}
+              >
+                {editing !== 'new' && draft.agentPreset === ''
+                  ? <option value="">{t('editor.modeLegacy')}</option>
+                  : null}
+                {editing !== 'new'
+                  && draft.agentPreset !== ''
+                  && !presetOptions.some(option => option.id === draft.agentPreset)
+                  ? <option value={draft.agentPreset}>{draft.agentPreset}</option>
+                  : null}
+                {presetOptions.map(option => (
+                  <option key={option.id} value={option.id} title={option.description}>
+                    {option.label}{option.isDefault ? ` · ${t('editor.modeDefault')}` : ''}
+                  </option>
+                ))}
+              </select>
+              {editing !== 'new' ? <small>{t('editor.modeImmutable')}</small> : null}
+            </label>
+            <label className={css.field}>
               <span>{t('editor.model')}</span>
               <select
                 value={draft.model}
@@ -407,6 +450,9 @@ export function TasksSettingsTab({ t, rpc, api }: TasksSettingsTabProps) {
                   <span className={`${css.dot} ${css[dotState(task)]}`} aria-hidden="true" />
                   <span className={css.name} title={task.name}>{task.name}</span>
                   <span className={css.meta}>{summarizeCron(task.cron, t)}</span>
+                  <span className={css.meta}>
+                    {t('task.mode', { mode: presetLabel(task.agentPreset, presetOptions, t('editor.modeLegacy')) })}
+                  </span>
                   {task.model !== undefined ? <span className={css.meta}>{task.model}</span> : null}
                   <span className={css.meta}>
                     {task.lastRunAt !== undefined

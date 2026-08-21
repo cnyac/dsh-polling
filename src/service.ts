@@ -70,7 +70,7 @@ export class PollingService {
 
   /**
    * Create a task: validate input, ensure the polling workspace, create the
-   * task session (with the deployment default agent preset), attach it to
+   * task session (with its selected or deployment-default agent preset), attach it to
    * the workspace, persist the task, and rearm the scheduler.
    * @returns the created task view, or a stable domain error.
    */
@@ -147,6 +147,7 @@ export class PollingService {
     const agent = await createTaskSessionAgent(this.ctx, sessionId, this.pollingDir, {
       ...input.provider === undefined ? {} : { provider: input.provider },
       ...input.model === undefined ? {} : { model: input.model },
+      ...input.agentPreset === undefined ? {} : { agentPreset: input.agentPreset },
     })
     // Keep the agent live: the user may open the task session to steer it.
     // The task name is the session's authoritative title: pin it now so

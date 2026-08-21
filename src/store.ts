@@ -57,6 +57,7 @@ function isTask(value: unknown): value is PollingTask {
     && typeof task.cron === 'string'
     && typeof task.description === 'string'
     && typeof task.prompt === 'string'
+    && (task.agentPreset === undefined || typeof task.agentPreset === 'string')
     && typeof task.enabled === 'boolean'
     && typeof task.createdAt === 'string'
     && typeof task.updatedAt === 'string'

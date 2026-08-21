@@ -12,6 +12,7 @@ import type { PropsLocale, PropsRuntime, TranslateNS } from '@deepseek-ai/dsh-cl
 import { StateDot, type StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
 import { ScheduleBuilder, summarizeCron } from './ScheduleBuilder.tsx'
 import { loadModelGroups, modelOptions, selectedProviderOf } from './model-catalog.ts'
+import { loadPresetOptions, presetLabel, type AgentPresetOption } from './preset-catalog.ts'
 import { NS } from './locales.ts'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
 import css from './TaskAction.module.css'
@@ -27,6 +28,7 @@ export interface ClientTaskView {
   readonly model?: string
   readonly description: string
   readonly prompt: string
+  readonly agentPreset?: string
   readonly enabled: boolean
   readonly createdAt: string
   readonly updatedAt: string
@@ -97,6 +99,7 @@ export function TaskAction({ sessionId, rpc, api, t }: TaskActionProps) {
   const [notice, setNotice] = useState<string | undefined>()
   const [error, setError] = useState<string | undefined>()
   const [modelGroups, setModelGroups] = useState<readonly ModelProviderGroup[]>([])
+  const [presetOptions, setPresetOptions] = useState<readonly AgentPresetOption[]>([])
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
 
@@ -113,6 +116,15 @@ export function TaskAction({ sessionId, rpc, api, t }: TaskActionProps) {
     let cancelled = false
     void loadModelGroups(api).then(groups => {
       if (!cancelled) setModelGroups(groups)
+    })
+    return () => { cancelled = true }
+  }, [api])
+
+  /** Load display metadata for the task's immutable agent mode. */
+  useEffect(() => {
+    let cancelled = false
+    void loadPresetOptions(api).then(options => {
+      if (!cancelled) setPresetOptions(options)
     })
     return () => { cancelled = true }
   }, [api])
@@ -329,6 +341,14 @@ export function TaskAction({ sessionId, rpc, api, t }: TaskActionProps) {
                     />
                   </label>
                   <label className={css.field}>
+                    <span>{t('editor.mode')}</span>
+                    <input
+                      value={presetLabel(task.agentPreset, presetOptions, t('editor.modeLegacy'))}
+                      readOnly
+                      title={t('editor.modeImmutable')}
+                    />
+                  </label>
+                  <label className={css.field}>
                     <span>{t('editor.model')}</span>
                     <select
                       value={draftModel}
@@ -377,6 +397,11 @@ export function TaskAction({ sessionId, rpc, api, t }: TaskActionProps) {
                   </li>
                   <li className={css.row}>
                     <span className={css.meta}>{summarizeCron(task.cron, t)}</span>
+                  </li>
+                  <li className={css.row}>
+                    <span className={css.meta}>
+                      {t('task.mode', { mode: presetLabel(task.agentPreset, presetOptions, t('editor.modeLegacy')) })}
+                    </span>
                   </li>
                   {task.nextRunAt !== undefined
                     ? (

@@ -2,7 +2,7 @@
  * Task-session creation shared by the service (initial creation) and the
  * scheduler (recreation after the task session was archived): one live agent
  * on a fresh session, cwd in the polling directory, mounted with the
- * deployment's default agent preset and the task's model overrides.
+ * selected (or deployment-default) agent preset and the task's model overrides.
  * @module dsh-polling/session-factory
  */
 
@@ -14,6 +14,7 @@ import type { SessionId } from '@deepseek-ai/dsh-session'
 export interface TaskModelOptions {
   readonly provider?: string
   readonly model?: string
+  readonly agentPreset?: string
 }
 
 /**
@@ -37,7 +38,7 @@ export async function createTaskSessionAgent(
   const presets = ctx.get('agentPresets')
   let agentPreset: string | undefined
   if (presets !== undefined) {
-    agentPreset = (await presets.resolve(undefined)).id
+    agentPreset = (await presets.resolve(model.agentPreset)).id
   }
   const setup = async (agentCtx: Context): Promise<void> => {
     if (presets === undefined) return

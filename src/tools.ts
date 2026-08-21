@@ -44,6 +44,7 @@ const TASK_VIEW_SCHEMA = {
     timeZone: { type: 'string' },
     provider: { type: 'string' },
     model: { type: 'string' },
+    agentPreset: { type: 'string' },
     description: { type: 'string', required: true },
     prompt: { type: 'string', required: true },
     enabled: { type: 'boolean', required: true },
@@ -91,6 +92,10 @@ const TASK_PARAMETER_PROPERTIES = {
     type: 'string',
     description: '模型 id（如 deepseek-chat）；缺省为部署默认',
   },
+  agentPreset: {
+    type: 'string',
+    description: '任务模式（Agent preset id：standard=标准、code=PTC、minimal=极简、cordis=创造）；仅创建时可选，缺省为部署默认',
+  },
   enabled: {
     type: 'boolean',
     description: '是否启用；缺省 true',
@@ -134,7 +139,7 @@ const TRIGGER_OUTPUT_SCHEMA = {
 const CREATE_DESCRIPTION =
   '创建/注册一个轮询任务：按 cron 表达式定时，在任务自己的会话里让模型执行 prompt 描述的任务步骤。'
   + '任务会作为一个新会话出现在侧边栏"轮询"工作区里。支持任意模型可执行的任务'
-  + '（检查/处理文件、抓取网页、发送消息等一切能力）。'
+  + '（检查/处理文件、抓取网页、发送消息等一切能力），并可用 agentPreset 选择任务模式。'
 
 const LIST_DESCRIPTION =
   '列出所有轮询任务及其状态（cron、启停、最近/下次执行时间）。'
