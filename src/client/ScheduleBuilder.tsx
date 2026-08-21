@@ -267,7 +267,7 @@ export function ScheduleBuilder({ value, onChange, t }: ScheduleBuilderProps) {
               onChange={event => setStart(event.target.value)}
               aria-label={t('schedule.start')}
             />
-            <span className={css.sep}>–</span>
+            <span className={css.sep}>-</span>
             <input
               type="time"
               className={css.select}
@@ -278,7 +278,7 @@ export function ScheduleBuilder({ value, onChange, t }: ScheduleBuilderProps) {
           </span>
         )}
 
-        <span className={css.sep}>·</span>
+        <span className={css.sep}>,</span>
 
         <select
           className={css.select}
@@ -308,7 +308,7 @@ export function ScheduleBuilder({ value, onChange, t }: ScheduleBuilderProps) {
 
       <div className={css.preview}>
         <span className={css.previewLabel}>{t('schedule.nextRun')}</span>
-        <span className={css.previewValue}>{nextRun === '' ? '–' : nextRun}</span>
+        <span className={css.previewValue}>{nextRun === '' ? '-' : nextRun}</span>
       </div>
     </div>
   )
