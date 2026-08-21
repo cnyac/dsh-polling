@@ -43,6 +43,7 @@ export interface ClientTaskPatch {
   readonly cron?: string
   readonly description?: string
   readonly prompt?: string
+  readonly agentPreset?: string
   readonly timeZone?: string
   readonly provider?: string
   readonly model?: string
@@ -108,6 +109,7 @@ export function TaskAction({ sessionId, rpc, api, t }: TaskActionProps) {
   const [draftCron, setDraftCron] = useState('')
   const [draftDescription, setDraftDescription] = useState('')
   const [draftPrompt, setDraftPrompt] = useState('')
+  const [draftAgentPreset, setDraftAgentPreset] = useState('')
   const [draftModel, setDraftModel] = useState('')
   const [draftEnabled, setDraftEnabled] = useState(true)
 
@@ -229,6 +231,12 @@ export function TaskAction({ sessionId, rpc, api, t }: TaskActionProps) {
     setDraftCron(task.cron)
     setDraftDescription(task.description)
     setDraftPrompt(task.prompt)
+    setDraftAgentPreset(
+      task.agentPreset
+        ?? presetOptions.find(option => option.isDefault)?.id
+        ?? presetOptions[0]?.id
+        ?? '',
+    )
     setDraftModel(task.model ?? '')
     setDraftEnabled(task.enabled)
     setError(undefined)
@@ -246,6 +254,7 @@ export function TaskAction({ sessionId, rpc, api, t }: TaskActionProps) {
         cron: draftCron.trim(),
         description: draftDescription.trim(),
         prompt: draftPrompt.trim(),
+        ...(draftAgentPreset.trim() === '' ? {} : { agentPreset: draftAgentPreset.trim() }),
         ...(provider === undefined ? {} : { provider }),
         ...(model === '' ? {} : { model }),
         enabled: draftEnabled,
@@ -342,11 +351,23 @@ export function TaskAction({ sessionId, rpc, api, t }: TaskActionProps) {
                   </label>
                   <label className={css.field}>
                     <span>{t('editor.mode')}</span>
-                    <input
-                      value={presetLabel(task.agentPreset, presetOptions, t('editor.modeLegacy'))}
-                      readOnly
-                      title={t('editor.modeImmutable')}
-                    />
+                    <select
+                      value={draftAgentPreset}
+                      onChange={event => setDraftAgentPreset(event.target.value)}
+                    >
+                      {draftAgentPreset === ''
+                        ? <option value="">{t('editor.modeLegacy')}</option>
+                        : null}
+                      {draftAgentPreset !== '' && !presetOptions.some(option => option.id === draftAgentPreset)
+                        ? <option value={draftAgentPreset}>{draftAgentPreset}</option>
+                        : null}
+                      {presetOptions.map(option => (
+                        <option key={option.id} value={option.id} title={option.description}>
+                          {option.label}{option.isDefault ? ` · ${t('editor.modeDefault')}` : ''}
+                        </option>
+                      ))}
+                    </select>
+                    <small>{t('editor.modeSwitchHint')}</small>
                   </label>
                   <label className={css.field}>
                     <span>{t('editor.model')}</span>

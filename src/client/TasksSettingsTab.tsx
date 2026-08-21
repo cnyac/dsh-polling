@@ -53,6 +53,7 @@ export interface ClientTaskPatch {
   readonly cron?: string
   readonly description?: string
   readonly prompt?: string
+  readonly agentPreset?: string
   readonly timeZone?: string
   readonly provider?: string
   readonly model?: string
@@ -241,6 +242,7 @@ export function TasksSettingsTab({ t, rpc, api }: TasksSettingsTabProps) {
       cron: draft.cron.trim(),
       description: draft.description.trim(),
       prompt: draft.prompt.trim(),
+      ...(optionalTrim(draft.agentPreset) === undefined ? {} : { agentPreset: draft.agentPreset.trim() }),
       ...(provider === undefined ? {} : { provider }),
       ...(model === undefined ? {} : { model }),
       enabled: draft.enabled,
@@ -276,7 +278,10 @@ export function TasksSettingsTab({ t, rpc, api }: TasksSettingsTabProps) {
       cron: task.cron,
       description: task.description,
       prompt: task.prompt,
-      agentPreset: task.agentPreset ?? '',
+      agentPreset: task.agentPreset
+        ?? presetOptions.find(option => option.isDefault)?.id
+        ?? presetOptions[0]?.id
+        ?? '',
       model: task.model ?? '',
       enabled: task.enabled,
     })
@@ -376,8 +381,6 @@ export function TasksSettingsTab({ t, rpc, api }: TasksSettingsTabProps) {
               <span>{t('editor.mode')}</span>
               <select
                 value={draft.agentPreset}
-                disabled={editing !== 'new'}
-                title={editing === 'new' ? undefined : t('editor.modeImmutable')}
                 onChange={event => setDraft({ ...draft, agentPreset: event.target.value })}
               >
                 {editing !== 'new' && draft.agentPreset === ''
@@ -394,7 +397,7 @@ export function TasksSettingsTab({ t, rpc, api }: TasksSettingsTabProps) {
                   </option>
                 ))}
               </select>
-              {editing !== 'new' ? <small>{t('editor.modeImmutable')}</small> : null}
+              {editing !== 'new' ? <small>{t('editor.modeSwitchHint')}</small> : null}
             </label>
             <label className={css.field}>
               <span>{t('editor.model')}</span>

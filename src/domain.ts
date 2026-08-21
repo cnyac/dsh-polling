@@ -97,6 +97,11 @@ export interface InternalTaskError {
   readonly message: string
 }
 
+export interface TaskRunningError {
+  readonly code: 'task_running'
+  readonly message: string
+}
+
 export interface PersistenceUncertainError {
   readonly code: 'persistence_uncertain'
   readonly message: string
@@ -111,6 +116,7 @@ export type PollingTaskError =
   | EmptyPromptError
   | TaskNotFoundError
   | InternalTaskError
+  | TaskRunningError
   | PersistenceUncertainError
 
 /** Input shape accepted when creating a task. */
@@ -145,6 +151,7 @@ export interface PollingTaskPatch {
   readonly cron?: string
   readonly description?: string
   readonly prompt?: string
+  readonly agentPreset?: string
   readonly timeZone?: string
   readonly provider?: string
   readonly model?: string
@@ -261,6 +268,14 @@ export function validateTaskPatch(patch: PollingTaskPatch): ValidatedPollingTask
       case 'description':
         out.description = (patch.description ?? '').trim()
         break
+      case 'agentPreset': {
+        const agentPreset = patch.agentPreset?.trim() ?? ''
+        if (agentPreset.length === 0) {
+          return { code: 'invalid_name', message: 'agentPreset must be non-empty after trimming.' }
+        }
+        out.agentPreset = agentPreset
+        break
+      }
       case 'provider':
         if (patch.provider !== undefined) out.provider = patch.provider.trim()
         break
@@ -334,6 +349,7 @@ export function applyTaskPatch(
     ...(patch.cron === undefined ? {} : { cron: patch.cron }),
     ...(patch.description === undefined ? {} : { description: patch.description }),
     ...(patch.prompt === undefined ? {} : { prompt: patch.prompt }),
+    ...(patch.agentPreset === undefined ? {} : { agentPreset: patch.agentPreset }),
     ...(patch.timeZone === undefined ? {} : { timeZone: patch.timeZone }),
     ...(patch.provider === undefined ? {} : { provider: patch.provider }),
     ...(patch.model === undefined ? {} : { model: patch.model }),

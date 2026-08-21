@@ -18,6 +18,7 @@ import {
   type PollingTaskInput,
   type PollingTaskPatch,
   type TaskNotFoundError,
+  type ValidatedPollingTaskPatch,
   validateTaskInput,
   validateTaskPatch,
 } from './domain.ts'
@@ -105,6 +106,10 @@ export class PollingService {
     const validated = validateTaskPatch(patch)
     if ('code' in validated) return validated
     const before = this.tasks.get(PollingTaskId(id))
+    if (before === undefined) return notFound(id)
+    if (validated.agentPreset !== undefined && validated.agentPreset !== before.agentPreset) {
+      return this.switchMode(before, validated)
+    }
     const result = await this.tasks.update(PollingTaskId(id), validated)
     if ('code' in result) return result
     if (validated.name !== undefined && before !== undefined && validated.name !== before.name) {
@@ -113,6 +118,62 @@ export class PollingService {
     }
     this.scheduler.requestDrive()
     return this.tasks.views().find(view => view.id === result.id)!
+  }
+
+  /** Move future runs to a fresh session composed from a different mode. */
+  private async switchMode(
+    before: PollingTask,
+    patch: ValidatedPollingTaskPatch,
+  ): Promise<PollingTaskView | PollingTaskError> {
+    if (patch.agentPreset === undefined) {
+      return { code: 'internal_error', message: 'The task mode could not be changed.' }
+    }
+    const previousAgent = this.ctx.agents.get(before.sessionId)
+    if (previousAgent?.status === 'running') {
+      return {
+        code: 'task_running',
+        message: 'The task is running. Wait for it to finish before changing mode.',
+      }
+    }
+
+    const freshId = randomUUID() as SessionId
+    const nextName = patch.name ?? before.name
+    const nextProvider = patch.provider ?? before.provider
+    const nextModel = patch.model ?? before.model
+    let handle: Awaited<ReturnType<typeof createTaskSessionAgent>> | undefined
+    try {
+      const { workspace } = await ensurePollingWorkspace(this.ctx, this.pollingDir)
+      handle = await createTaskSessionAgent(this.ctx, freshId, this.pollingDir, {
+        agentPreset: patch.agentPreset,
+        ...nextProvider === undefined ? {} : { provider: nextProvider },
+        ...nextModel === undefined ? {} : { model: nextModel },
+      })
+      pinSessionTitle(this.ctx, handle.agent.session, nextName)
+      await workspace.attachSession(freshId)
+      const result = await this.tasks.update(before.id, patch, freshId)
+      if ('code' in result) {
+        await workspace.detachSession(freshId).catch(() => undefined)
+        await handle.dispose()
+        return result
+      }
+      if (previousAgent !== undefined) {
+        pinSessionTitle(this.ctx, previousAgent.session, `${before.name} · 模式切换前历史`)
+      }
+      this.scheduler.requestDrive()
+      return this.tasks.views().find(view => view.id === result.id)!
+    } catch (error: unknown) {
+      if (handle !== undefined) {
+        try {
+          const { workspace } = await ensurePollingWorkspace(this.ctx, this.pollingDir)
+          await workspace.detachSession(freshId)
+        } catch {
+          // Best-effort rollback: the workspace prunes missing session headers later.
+        }
+        await handle.dispose().catch(() => undefined)
+      }
+      this.ctx.logger.warn(`polling: task "${before.id}" mode switch failed: ${String(error)}`)
+      return { code: 'internal_error', message: 'The task mode could not be changed.' }
+    }
   }
 
   /**
@@ -144,7 +205,7 @@ export class PollingService {
     sessionId: SessionId,
     input: Parameters<typeof createTaskRecord>[2],
   ): Promise<PollingTask> {
-    const agent = await createTaskSessionAgent(this.ctx, sessionId, this.pollingDir, {
+    const handle = await createTaskSessionAgent(this.ctx, sessionId, this.pollingDir, {
       ...input.provider === undefined ? {} : { provider: input.provider },
       ...input.model === undefined ? {} : { model: input.model },
       ...input.agentPreset === undefined ? {} : { agentPreset: input.agentPreset },
@@ -153,7 +214,7 @@ export class PollingService {
     // The task name is the session's authoritative title: pin it now so
     // automatic title generation (scheduled after the first delivered run
     // instruction) never overrides it.
-    pinSessionTitle(this.ctx, agent.session, input.name)
+    pinSessionTitle(this.ctx, handle.agent.session, input.name)
     return createTaskRecord(id, sessionId, input, new Date().toISOString())
   }
 }

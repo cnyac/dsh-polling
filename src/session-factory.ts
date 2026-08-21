@@ -7,7 +7,7 @@
  */
 
 import type { Context } from '@deepseek-ai/cordis'
-import type { Agent } from '@deepseek-ai/dsh-agent'
+import type { AgentHandle } from '@deepseek-ai/dsh-agent'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 
 /** Model route overrides for one task's runs (absent = deployment default). */
@@ -19,22 +19,22 @@ export interface TaskModelOptions {
 
 /**
  * Create the task session's live agent: fresh session under the polling
- * directory, deployment default preset mounted, task model overrides applied.
+ * directory, selected or deployment-default preset mounted, model overrides applied.
  * The agent stays live (the web surface reuses it when the user opens the
  * session).
  * @param ctx - host context (needs `agents`; optionally `agentPresets` /
  *   `agentDefaultModel`).
  * @param sessionId - the fresh session id.
  * @param pollingDir - absolute polling directory (the session cwd).
- * @param model - task model overrides.
- * @returns the live agent.
+ * @param model - task mode and model overrides.
+ * @returns the owned live-agent handle.
  */
 export async function createTaskSessionAgent(
   ctx: Context,
   sessionId: SessionId,
   pollingDir: string,
   model: TaskModelOptions,
-): Promise<Agent> {
+): Promise<AgentHandle> {
   const presets = ctx.get('agentPresets')
   let agentPreset: string | undefined
   if (presets !== undefined) {
@@ -60,5 +60,5 @@ export async function createTaskSessionAgent(
     },
     setup,
   })
-  return handle.agent
+  return handle
 }

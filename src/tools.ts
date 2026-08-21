@@ -25,7 +25,7 @@ const ERROR_SCHEMA = {
       required: true,
       enum: [
         'invalid_name', 'invalid_cron', 'invalid_time_zone', 'empty_prompt',
-        'task_not_found', 'internal_error', 'persistence_uncertain',
+        'task_not_found', 'task_running', 'internal_error', 'persistence_uncertain',
       ],
     },
     message: { type: 'string', required: true },
@@ -145,7 +145,8 @@ const LIST_DESCRIPTION =
   '列出所有轮询任务及其状态（cron、启停、最近/下次执行时间）。'
 
 const UPDATE_DESCRIPTION =
-  '编辑一个轮询任务的部分要素：名称、cron、描述、任务步骤、时区、启停。只传要修改的字段。'
+  '编辑一个轮询任务的部分要素：名称、cron、描述、任务步骤、模式、模型、时区、启停。只传要修改的字段。'
+  + '切换 agentPreset 会让后续执行使用一个新会话，旧会话和历史保留；任务正在运行时不能切换。'
 
 const DELETE_DESCRIPTION =
   '删除一个轮询任务（任务定义移除，任务会话与执行历史保留）。'
@@ -193,6 +194,7 @@ export function registerPollingTools(ctx: Context, service: PollingService): () 
       cron: TASK_PARAMETER_PROPERTIES.cron,
       prompt: TASK_PARAMETER_PROPERTIES.prompt,
       description: TASK_PARAMETER_PROPERTIES.description,
+      agentPreset: TASK_PARAMETER_PROPERTIES.agentPreset,
       timeZone: TASK_PARAMETER_PROPERTIES.timeZone,
       provider: TASK_PARAMETER_PROPERTIES.provider,
       model: TASK_PARAMETER_PROPERTIES.model,

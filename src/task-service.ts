@@ -12,6 +12,7 @@ import type {
   PollingTaskView,
   ValidatedPollingTaskPatch,
 } from './domain.ts'
+import type { SessionId } from '@deepseek-ai/dsh-session'
 import { applyTaskPatch, nextRunFor, taskView } from './domain.ts'
 import { readStore, writeStore } from './store.ts'
 
@@ -76,13 +77,17 @@ export class TaskService {
   async update(
     id: PollingTaskId,
     patch: ValidatedPollingTaskPatch,
+    replacementSessionId?: SessionId,
   ): Promise<TaskMutationResult> {
     return this.enqueue(async () => {
       const task = this.tasks.find(candidate => candidate.id === id)
       if (task === undefined) {
         return { code: 'task_not_found', message: `no polling task with id "${id}".` } as const
       }
-      const next = applyTaskPatch(task, patch, new Date().toISOString())
+      const patched = applyTaskPatch(task, patch, new Date().toISOString())
+      const next = replacementSessionId === undefined
+        ? patched
+        : { ...patched, sessionId: replacementSessionId }
       this.tasks = this.tasks.map(candidate => candidate.id === id ? next : candidate)
       await this.persist()
       return next

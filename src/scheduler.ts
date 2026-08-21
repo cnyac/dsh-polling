@@ -322,7 +322,7 @@ export class PollingScheduler {
   private async recreateSession(task: PollingTask): Promise<Agent | undefined> {
     try {
       const freshId = randomUUID() as SessionId
-      const agent = await createTaskSessionAgent(
+      const handle = await createTaskSessionAgent(
         this.ctx,
         freshId,
         this.pollingDir,
@@ -331,14 +331,14 @@ export class PollingScheduler {
           ...task.agentPreset === undefined ? {} : { agentPreset: task.agentPreset },
         },
       )
-      pinSessionTitle(this.ctx, agent.session, task.name)
+      pinSessionTitle(this.ctx, handle.agent.session, task.name)
       const { workspace } = await ensurePollingWorkspace(this.ctx, this.pollingDir)
       await workspace.attachSession(freshId)
       await this.tasks.mutate(task.id, current => ({ ...current, sessionId: freshId }))
       this.ctx.logger.info(
         `polling: task "${task.id}" got a fresh session "${freshId}" (the previous one was archived)`,
       )
-      return agent
+      return handle.agent
     } catch (error: unknown) {
       this.ctx.logger.warn(`polling: task "${task.id}" session recreation failed: ${String(error)}`)
       return undefined
