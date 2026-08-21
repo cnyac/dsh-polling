@@ -9,7 +9,16 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 're
 import type { ClientConnectionRpc, IApiClient, RpcResult } from '@deepseek-ai/dsh-client-connection/client'
 import type { ModelProviderGroup } from '@deepseek-ai/dsh-client-connection/client'
 import type { PropsLocale, PropsRuntime, TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
-import { StateDot, type StateDotState } from '@deepseek-ai/dsh-client-ui-primitives'
+import {
+  IconChevronLeftOutline14,
+  IconEditOutline16,
+  IconEllipsisOutline16,
+  IconPauseOutline16,
+  IconPlayOutline16,
+  IconTrashOutline16,
+  StateDot,
+  type StateDotState,
+} from '@deepseek-ai/dsh-client-ui-primitives'
 import { ScheduleBuilder, summarizeCron } from './ScheduleBuilder.tsx'
 import { loadModelGroups, modelOptions, selectedProviderOf } from './model-catalog.ts'
 import { loadPresetOptions, presetLabel, type AgentPresetOption } from './preset-catalog.ts'
@@ -96,6 +105,8 @@ export function TaskAction({ sessionId, rpc, api, t }: TaskActionProps) {
   const [loadError, setLoadError] = useState<string | undefined>()
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(false)
+  const [scheduleOpen, setScheduleOpen] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | undefined>()
   const [error, setError] = useState<string | undefined>()
@@ -180,10 +191,27 @@ export function TaskAction({ sessionId, rpc, api, t }: TaskActionProps) {
   const close = useCallback(() => {
     setOpen(false)
     setEditing(false)
+    setScheduleOpen(false)
+    setMoreOpen(false)
     setNotice(undefined)
     setError(undefined)
     triggerRef.current?.focus()
   }, [])
+
+  useEffect(() => {
+    if (!open) return
+    const onPointerDown = (event: PointerEvent): void => {
+      if (rootRef.current?.contains(event.target as Node)) return
+      setOpen(false)
+      setEditing(false)
+      setScheduleOpen(false)
+      setMoreOpen(false)
+      setNotice(undefined)
+      setError(undefined)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
+    return () => document.removeEventListener('pointerdown', onPointerDown)
+  }, [open])
 
   const refresh = useCallback(async (): Promise<void> => {
     await loadTask(sessionId)
@@ -242,6 +270,8 @@ export function TaskAction({ sessionId, rpc, api, t }: TaskActionProps) {
     setDraftModel(task.model ?? '')
     setDraftEnabled(task.enabled)
     setError(undefined)
+    setMoreOpen(false)
+    setScheduleOpen(false)
     setEditing(true)
   }
 
@@ -268,6 +298,7 @@ export function TaskAction({ sessionId, rpc, api, t }: TaskActionProps) {
       }
       setNotice(t('editor.saved'))
       setEditing(false)
+      setScheduleOpen(false)
       await refresh()
     } finally {
       setBusy(false)
@@ -286,6 +317,9 @@ export function TaskAction({ sessionId, rpc, api, t }: TaskActionProps) {
   if (task === undefined) return null
   if (task === null && loadError === undefined) return null
   const taskMissing = task === null
+  const scheduleChanged = task !== null && draftCron !== task.cron
+  const systemPresets = presetOptions.filter(option => option.trust === 'system')
+  const userPresets = presetOptions.filter(option => option.trust === 'user')
 
   return (
     <div ref={rootRef} className={css.root} onKeyDown={onKeyDown}>
@@ -294,188 +328,237 @@ export function TaskAction({ sessionId, rpc, api, t }: TaskActionProps) {
         type="button"
         className={css.trigger}
         aria-expanded={open}
+        aria-haspopup="dialog"
         aria-label={t('action.aria')}
         title={loadError}
-        onClick={() => { setOpen(current => !current) }}
+        onClick={() => {
+          if (open) close()
+          else setOpen(true)
+        }}
       >
         <StateDot state={taskMissing ? 'warning' : dotState(task)} className={css.triggerDot} />
         <span className={css.triggerLabel}>{t('action.label')}</span>
       </button>
       {open
         ? (
-          <div className={css.menu} role="menu" aria-label={t('action.label')}>
+          <div className={css.menu} role="dialog" aria-label={t('action.label')}>
             {loadError !== undefined
               ? (
-                <ul className={css.list}>
-                  <li className={css.row}>
-                    <span className={css.status}>{t('error.rpc')}</span>
-                  </li>
-                  <li className={css.row}>
-                    <span className={css.meta}>{loadError}</span>
-                  </li>
-                  <li className={css.row}>
-                    <button type="button" onClick={() => { setOpen(false); void loadTask(sessionId) }}>
-                      {t('editor.cancel')}
-                    </button>
-                  </li>
-                </ul>
+                <div className={css.messageState}>
+                  <strong>{t('error.rpc')}</strong>
+                  <p>{loadError}</p>
+                  <button type="button" className={css.secondaryButton} onClick={() => void loadTask(sessionId)}>
+                    {t('page.retry')}
+                  </button>
+                </div>
               )
               : taskMissing
                 ? (
-                  <ul className={css.list}>
-                    <li className={css.row}>
-                      <span className={css.status}>{t('error.load')}</span>
-                    </li>
-                  </ul>
+                  <div className={css.messageState}>
+                    <strong>{t('error.load')}</strong>
+                  </div>
                 )
                 : editing
                   ? (
-                <div className={css.editor}>
-                  <div className={css.editorTitle}>{t('editor.title')}</div>
-                  <label className={css.field}>
-                    <span>{t('editor.name')}</span>
-                    <input value={draftName} onChange={event => setDraftName(event.target.value)} />
-                  </label>
-                  <label className={css.field}>
-                    <span>{t('editor.schedule')}</span>
-                    <ScheduleBuilder
-                      value={draftCron}
-                      t={t}
-                      onChange={cron => setDraftCron(cron)}
-                    />
-                  </label>
-                  <label className={css.field}>
-                    <span>{t('editor.description')}</span>
-                    <textarea
-                      value={draftDescription}
-                      onChange={event => setDraftDescription(event.target.value)}
-                    />
-                  </label>
-                  <label className={css.field}>
-                    <span>{t('editor.mode')}</span>
-                    <select
-                      value={draftAgentPreset}
-                      onChange={event => setDraftAgentPreset(event.target.value)}
-                    >
-                      {draftAgentPreset === ''
-                        ? <option value="">{t('editor.modeLegacy')}</option>
-                        : null}
-                      {draftAgentPreset !== '' && !presetOptions.some(option => option.id === draftAgentPreset)
-                        ? <option value={draftAgentPreset}>{draftAgentPreset}</option>
-                        : null}
-                      {presetOptions.some(option => option.trust === 'system')
-                        ? (
-                          <optgroup label={t('editor.modeSystem')}>
-                            {presetOptions.filter(option => option.trust === 'system').map(option => (
-                              <option key={option.id} value={option.id} title={option.description}>
-                                {option.label}{option.isDefault ? ` · ${t('editor.modeDefault')}` : ''}
-                              </option>
-                            ))}
-                          </optgroup>
-                        )
-                        : null}
-                      {presetOptions.some(option => option.trust === 'user')
-                        ? (
-                          <optgroup label={t('editor.modeUser')}>
-                            {presetOptions.filter(option => option.trust === 'user').map(option => (
-                              <option key={option.id} value={option.id} title={option.description}>
-                                {option.label}{option.isDefault ? ` · ${t('editor.modeDefault')}` : ''}
-                              </option>
-                            ))}
-                          </optgroup>
-                        )
-                        : null}
-                    </select>
-                    <small>{t('editor.modeSwitchHint')}</small>
-                  </label>
-                  <label className={css.field}>
-                    <span>{t('editor.model')}</span>
-                    <select
-                      value={draftModel}
-                      onChange={event => setDraftModel(event.target.value)}
-                    >
-                      <option value="">{t('editor.modelDefault')}</option>
-                      {modelOptions(modelGroups).map(option => (
-                        <option key={`${option.provider}/${option.model}`} value={option.model}>
-                          {option.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className={css.field}>
-                    <span>{t('editor.prompt')}</span>
-                    <textarea
-                      className={css.prompt}
-                      value={draftPrompt}
-                      onChange={event => setDraftPrompt(event.target.value)}
-                    />
-                  </label>
-                  <label className={css.check}>
-                    <input
-                      type="checkbox"
-                      checked={draftEnabled}
-                      onChange={event => setDraftEnabled(event.target.checked)}
-                    />
-                    <span>{t('editor.enabled')}</span>
-                  </label>
-                  {error !== undefined ? <div className={css.error}>{error}</div> : null}
-                  <div className={css.actions}>
-                    <button type="button" disabled={busy} onClick={() => void save()}>
-                      {t('editor.save')}
-                    </button>
-                    <button type="button" disabled={busy} onClick={() => setEditing(false)}>
-                      {t('editor.cancel')}
-                    </button>
-                  </div>
-                </div>
-              )
-              : (
-                <ul className={css.list}>
-                  <li className={css.row}>
-                    <span className={css.name} title={task.name}>{task.name}</span>
-                    <span className={css.status}>{statusLine(task, t)}</span>
-                  </li>
-                  <li className={css.row}>
-                    <span className={css.meta}>{summarizeCron(task.cron, t)}</span>
-                  </li>
-                  <li className={css.row}>
-                    <span className={css.meta}>
-                      {t('task.mode', { mode: presetLabel(task.agentPreset, presetOptions, t('editor.modeLegacy')) })}
-                    </span>
-                  </li>
-                  {task.nextRunAt !== undefined
-                    ? (
-                      <li className={css.row}>
-                        <span className={css.meta}>{t('task.nextRun', { time: formatTime(task.nextRunAt) })}</span>
-                      </li>
-                    )
-                    : null}
-                  <li className={css.row}>
-                    <span className={css.meta}>
-                      {task.lastRunAt !== undefined
-                        ? t('task.lastRun', { time: formatTime(task.lastRunAt) })
-                        : t('task.neverRun')}
-                    </span>
-                  </li>
-                  {notice !== undefined ? <li className={css.notice}>{notice}</li> : null}
-                  <li className={css.row}>
-                    <button type="button" disabled={busy} onClick={() => void runNow()}>
-                      {t('menu.trigger')}
-                    </button>
-                    <button type="button" disabled={busy} onClick={() => void toggleEnabled()}>
-                      {task.enabled ? t('menu.toggle.disable') : t('menu.toggle.enable')}
-                    </button>
-                  </li>
-                  <li className={css.row}>
-                    <button type="button" disabled={busy} onClick={() => void startEditing()}>
-                      {t('menu.edit')}
-                    </button>
-                    <button type="button" className={css.danger} disabled={busy} onClick={() => void removeTask()}>
-                      {t('menu.delete')}
-                    </button>
-                  </li>
-                </ul>
-              )}
+                    <div className={css.editor}>
+                      <div className={css.editorHeader}>
+                        <button
+                          type="button"
+                          className={css.backButton}
+                          onClick={() => { setEditing(false); setScheduleOpen(false); setError(undefined) }}
+                        >
+                          <IconChevronLeftOutline14 aria-hidden="true" />
+                          {t('editor.backShort')}
+                        </button>
+                        <strong>{t('editor.title')}</strong>
+                      </div>
+
+                      <div className={css.editorBody}>
+                        <label className={css.field}>
+                          <span>{t('editor.name')}</span>
+                          <input value={draftName} onChange={event => setDraftName(event.target.value)} />
+                        </label>
+                        <label className={css.field}>
+                          <span>{t('editor.description')}</span>
+                          <textarea value={draftDescription} onChange={event => setDraftDescription(event.target.value)} />
+                        </label>
+
+                        <div className={css.field}>
+                          <span>{t('editor.schedule')}</span>
+                          <div className={css.scheduleSummary}>
+                            <div>
+                              <strong>{summarizeCron(draftCron, t)}</strong>
+                              <small>
+                                {task.nextRunAt !== undefined && !scheduleChanged
+                                  ? t('task.nextRun', { time: formatTime(task.nextRunAt) })
+                                  : t('schedule.nextAfterSave')}
+                              </small>
+                            </div>
+                            <button type="button" className={css.textButton} onClick={() => setScheduleOpen(value => !value)}>
+                              {scheduleOpen ? t('schedule.done') : t('schedule.change')}
+                            </button>
+                          </div>
+                          {scheduleOpen
+                            ? (
+                              <div className={css.scheduleEditor}>
+                                <ScheduleBuilder value={draftCron} t={t} onChange={cron => setDraftCron(cron)} />
+                              </div>
+                            )
+                            : null}
+                        </div>
+
+                        <div className={css.fieldGrid}>
+                          <label className={css.field}>
+                            <span>{t('editor.mode')}</span>
+                            <select value={draftAgentPreset} onChange={event => setDraftAgentPreset(event.target.value)}>
+                              {draftAgentPreset === '' ? <option value="">{t('editor.modeLegacy')}</option> : null}
+                              {draftAgentPreset !== '' && !presetOptions.some(option => option.id === draftAgentPreset)
+                                ? <option value={draftAgentPreset}>{draftAgentPreset}</option>
+                                : null}
+                              {systemPresets.length > 0
+                                ? (
+                                  <optgroup label={t('editor.modeSystem')}>
+                                    {systemPresets.map(option => (
+                                      <option key={option.id} value={option.id} title={option.description}>
+                                        {option.label}{option.isDefault ? ` · ${t('editor.modeDefault')}` : ''}
+                                      </option>
+                                    ))}
+                                  </optgroup>
+                                )
+                                : null}
+                              {userPresets.length > 0
+                                ? (
+                                  <optgroup label={t('editor.modeUser')}>
+                                    {userPresets.map(option => (
+                                      <option key={option.id} value={option.id} title={option.description}>
+                                        {option.label}{option.isDefault ? ` · ${t('editor.modeDefault')}` : ''}
+                                      </option>
+                                    ))}
+                                  </optgroup>
+                                )
+                                : null}
+                            </select>
+                          </label>
+                          <label className={css.field}>
+                            <span>{t('editor.model')}</span>
+                            <select value={draftModel} onChange={event => setDraftModel(event.target.value)}>
+                              <option value="">{t('editor.modelDefault')}</option>
+                              {modelOptions(modelGroups).map(option => (
+                                <option key={`${option.provider}/${option.model}`} value={option.model}>{option.label}</option>
+                              ))}
+                            </select>
+                          </label>
+                        </div>
+                        <p className={css.modeHint}>{t('editor.modeSwitchHint')}</p>
+
+                        <label className={css.field}>
+                          <span>{t('editor.prompt')}</span>
+                          <textarea className={css.prompt} value={draftPrompt} onChange={event => setDraftPrompt(event.target.value)} />
+                        </label>
+
+                        <label className={css.toggleLine}>
+                          <span>
+                            <strong>{t('editor.enabled')}</strong>
+                            <small>{t('editor.enabledHint')}</small>
+                          </span>
+                          <input
+                            className={css.visuallyHidden}
+                            type="checkbox"
+                            checked={draftEnabled}
+                            onChange={event => setDraftEnabled(event.target.checked)}
+                          />
+                          <span className={css.toggle} data-checked={draftEnabled ? 'true' : undefined} aria-hidden="true" />
+                        </label>
+                        {error !== undefined ? <div className={css.error} role="alert">{error}</div> : null}
+                      </div>
+
+                      <div className={css.editorActions}>
+                        <button type="button" className={css.secondaryButton} disabled={busy} onClick={() => setEditing(false)}>
+                          {t('editor.cancel')}
+                        </button>
+                        <button type="button" className={css.primaryButton} disabled={busy} onClick={() => void save()}>
+                          {t('editor.save')}
+                        </button>
+                      </div>
+                    </div>
+                  )
+                  : (
+                    <div className={css.summary}>
+                      <div className={css.summaryHeader}>
+                        <div className={css.titleGroup}>
+                          <strong className={css.name} title={task.name}>{task.name}</strong>
+                          <span className={css.status}>
+                            <StateDot state={dotState(task)} />
+                            {statusLine(task, t)}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className={css.scheduleCard}>
+                        <span>{t('editor.schedule')}</span>
+                        <strong>{summarizeCron(task.cron, t)}</strong>
+                        <small>
+                          {task.enabled
+                            ? task.nextRunAt === undefined
+                              ? t('task.nextUnknown')
+                              : t('task.nextRun', { time: formatTime(task.nextRunAt) })
+                            : t('task.noNextRun')}
+                        </small>
+                      </div>
+
+                      <div className={css.details}>
+                        <div>
+                          <span>{t('editor.mode')}</span>
+                          <strong>{presetLabel(task.agentPreset, presetOptions, t('editor.modeLegacy'))}</strong>
+                        </div>
+                        <div>
+                          <span>{t('task.lastRun', { time: '' }).trim()}</span>
+                          <strong>{task.lastRunAt !== undefined ? formatTime(task.lastRunAt) : t('task.neverRun')}</strong>
+                        </div>
+                      </div>
+
+                      {notice !== undefined ? <div className={css.notice} role="status">{notice}</div> : null}
+                      {error !== undefined ? <div className={css.error} role="alert">{error}</div> : null}
+
+                      <div className={css.summaryActions}>
+                        <button type="button" className={css.primaryButton} disabled={busy} onClick={() => void runNow()}>
+                          <IconPlayOutline16 aria-hidden="true" />
+                          {t('menu.trigger')}
+                        </button>
+                        <button type="button" className={css.secondaryButton} disabled={busy} onClick={() => void startEditing()}>
+                          <IconEditOutline16 aria-hidden="true" />
+                          {t('menu.editShort')}
+                        </button>
+                        <button
+                          type="button"
+                          className={css.moreButton}
+                          aria-label={t('menu.more', { name: task.name })}
+                          aria-haspopup="menu"
+                          aria-expanded={moreOpen}
+                          disabled={busy}
+                          onClick={() => setMoreOpen(value => !value)}
+                        >
+                          <IconEllipsisOutline16 aria-hidden="true" />
+                        </button>
+                        {moreOpen
+                          ? (
+                            <div className={css.moreMenu} role="menu">
+                              <button type="button" role="menuitem" onClick={() => { setMoreOpen(false); void toggleEnabled() }}>
+                                {task.enabled
+                                  ? <IconPauseOutline16 aria-hidden="true" />
+                                  : <IconPlayOutline16 aria-hidden="true" />}
+                                {task.enabled ? t('menu.toggle.disable') : t('menu.toggle.enable')}
+                              </button>
+                              <button type="button" role="menuitem" className={css.danger} onClick={() => void removeTask()}>
+                                <IconTrashOutline16 aria-hidden="true" />
+                                {t('menu.delete')}
+                              </button>
+                            </div>
+                          )
+                          : null}
+                      </div>
+                    </div>
+                  )}
           </div>
         )
         : null}
