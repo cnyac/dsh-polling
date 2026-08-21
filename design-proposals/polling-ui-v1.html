@@ -1,0 +1,738 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>轮询任务 UI 设计稿 V1</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --canvas: #141414;
+      --modal: #2d2d2f;
+      --nav: #29292b;
+      --surface: #323234;
+      --surface-hover: #38383b;
+      --field: #272729;
+      --border: #454549;
+      --border-soft: #3b3b3f;
+      --text: #f0f0f1;
+      --text-secondary: #c1c1c5;
+      --text-tertiary: #909096;
+      --accent: #6f9cf6;
+      --accent-soft: rgb(111 156 246 / 14%);
+      --success: #66bf8b;
+      --danger: #e47d7d;
+      --shadow: 0 24px 80px rgb(0 0 0 / 42%);
+      font-family: "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100dvh;
+      margin: 0;
+      background: var(--canvas);
+      color: var(--text);
+    }
+
+    button, input, select, textarea { font: inherit; }
+
+    button { color: inherit; }
+
+    .preview-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      width: min(1120px, calc(100% - 40px));
+      margin: 24px auto 14px;
+    }
+
+    .preview-copy h1 {
+      margin: 0 0 5px;
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .preview-copy p {
+      margin: 0;
+      color: var(--text-tertiary);
+      font-size: 12px;
+    }
+
+    .view-switch {
+      display: inline-flex;
+      padding: 3px;
+      border: 1px solid var(--border-soft);
+      border-radius: 8px;
+      background: #232325;
+    }
+
+    .view-switch button {
+      min-width: 78px;
+      border: 0;
+      border-radius: 6px;
+      padding: 6px 12px;
+      background: transparent;
+      color: var(--text-tertiary);
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .view-switch button[aria-pressed="true"] {
+      background: var(--surface-hover);
+      color: var(--text);
+    }
+
+    .frame {
+      display: grid;
+      grid-template-columns: 184px minmax(0, 1fr);
+      width: min(1120px, calc(100% - 40px));
+      min-height: 660px;
+      margin: 0 auto 28px;
+      overflow: hidden;
+      border: 1px solid #343438;
+      border-radius: 18px;
+      background: var(--modal);
+      box-shadow: var(--shadow);
+    }
+
+    .sidebar {
+      padding: 24px 12px;
+      background: var(--nav);
+    }
+
+    .sidebar-title {
+      margin: 0 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .nav-item {
+      width: 100%;
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: transparent;
+      color: var(--text-secondary);
+      text-align: left;
+      font-size: 13px;
+    }
+
+    .nav-item.active {
+      background: #414145;
+      color: var(--text);
+    }
+
+    .content {
+      min-width: 0;
+      padding: 26px 36px 34px;
+    }
+
+    .page-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .page-title h2 {
+      margin: 0 0 7px;
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    .page-title p {
+      max-width: 52ch;
+      margin: 0;
+      color: var(--text-tertiary);
+      font-size: 13px;
+      line-height: 1.55;
+    }
+
+    .primary,
+    .secondary,
+    .ghost,
+    .icon-button {
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      cursor: pointer;
+      transition: background 120ms ease, border-color 120ms ease, transform 80ms ease;
+    }
+
+    .primary:active,
+    .secondary:active,
+    .ghost:active,
+    .icon-button:active { transform: translateY(1px); }
+
+    .primary {
+      padding: 7px 14px;
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #111a2b;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .secondary {
+      padding: 6px 12px;
+      background: var(--surface);
+      font-size: 12px;
+    }
+
+    .ghost,
+    .icon-button {
+      background: transparent;
+      color: var(--text-secondary);
+    }
+
+    .ghost { padding: 6px 10px; font-size: 12px; }
+
+    .icon-button {
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    .primary:hover { filter: brightness(1.06); }
+    .secondary:hover, .ghost:hover, .icon-button:hover { background: var(--surface-hover); }
+
+    .tabs {
+      display: flex;
+      gap: 22px;
+      margin-top: 22px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+
+    .tab {
+      position: relative;
+      border: 0;
+      padding: 8px 1px 10px;
+      background: transparent;
+      color: var(--text-tertiary);
+      font-size: 13px;
+    }
+
+    .tab.active { color: var(--text); }
+
+    .tab.active::after {
+      position: absolute;
+      right: 0;
+      bottom: -1px;
+      left: 0;
+      height: 2px;
+      border-radius: 2px 2px 0 0;
+      background: var(--text);
+      content: "";
+    }
+
+    .panel { padding-top: 18px; }
+
+    .list-toolbar {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .search {
+      min-width: 0;
+      flex: 1;
+      height: 36px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0 12px;
+      outline: none;
+      background: var(--field);
+      color: var(--text);
+      font-size: 13px;
+    }
+
+    .search::placeholder { color: var(--text-tertiary); }
+
+    .search:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    .count {
+      color: var(--text-tertiary);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .task-list {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      border: 1px solid var(--border-soft);
+      border-radius: 10px;
+      list-style: none;
+      background: var(--surface);
+    }
+
+    .task-row {
+      display: grid;
+      grid-template-columns: minmax(220px, 1fr) minmax(180px, .7fr) auto;
+      align-items: center;
+      gap: 18px;
+      min-height: 82px;
+      padding: 14px 15px;
+    }
+
+    .task-row + .task-row { border-top: 1px solid var(--border-soft); }
+
+    .task-row:hover { background: var(--surface-hover); }
+
+    .task-main,
+    .task-next { min-width: 0; }
+
+    .task-name-line {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .state-dot {
+      width: 7px;
+      height: 7px;
+      flex: none;
+      border-radius: 999px;
+      background: var(--success);
+    }
+
+    .state-dot.paused { background: var(--text-tertiary); }
+
+    .task-name {
+      overflow: hidden;
+      font-size: 14px;
+      font-weight: 600;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .task-meta,
+    .task-next {
+      margin-top: 6px;
+      color: var(--text-tertiary);
+      font-size: 12px;
+      line-height: 1.45;
+    }
+
+    .task-next { margin-top: 0; }
+    .task-next strong { color: var(--text-secondary); font-weight: 500; }
+
+    .mode-label {
+      display: inline-block;
+      margin-top: 5px;
+      border-radius: 5px;
+      padding: 2px 6px;
+      background: var(--field);
+      color: var(--text-secondary);
+      font-size: 11px;
+    }
+
+    .mode-label.custom {
+      background: var(--accent-soft);
+      color: #a8c2fb;
+    }
+
+    .row-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .view { display: none; }
+    .view.active { display: block; }
+
+    .editor-head {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .back {
+      border: 0;
+      padding: 4px 0;
+      background: transparent;
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-size: 13px;
+    }
+
+    .editor-head h3 {
+      margin: 0;
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .form-section {
+      padding: 18px 0;
+      border-top: 1px solid var(--border-soft);
+    }
+
+    .form-section:first-of-type { padding-top: 0; border-top: 0; }
+
+    .section-label {
+      margin: 0 0 13px;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+
+    .field { display: flex; flex-direction: column; gap: 7px; }
+    .field.full { grid-column: 1 / -1; }
+
+    .field label {
+      color: var(--text-secondary);
+      font-size: 12px;
+    }
+
+    .field input,
+    .field select,
+    .field textarea {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      outline: none;
+      background: var(--field);
+      color: var(--text);
+      font-size: 13px;
+    }
+
+    .field input,
+    .field select { height: 36px; padding: 0 10px; }
+
+    .field textarea {
+      min-height: 112px;
+      padding: 10px;
+      resize: vertical;
+      line-height: 1.55;
+    }
+
+    .field input:focus,
+    .field select:focus,
+    .field textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+
+    .helper {
+      margin: 0;
+      color: var(--text-tertiary);
+      font-size: 11px;
+      line-height: 1.45;
+    }
+
+    .schedule-summary {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 18px;
+      min-height: 52px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      background: var(--field);
+    }
+
+    .schedule-summary strong {
+      display: block;
+      margin-bottom: 3px;
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .schedule-summary span {
+      color: var(--text-tertiary);
+      font-size: 11px;
+    }
+
+    .toggle-line {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      padding-top: 2px;
+    }
+
+    .toggle-copy strong { display: block; font-size: 13px; font-weight: 500; }
+    .toggle-copy span { color: var(--text-tertiary); font-size: 11px; }
+
+    .toggle {
+      position: relative;
+      width: 34px;
+      height: 20px;
+      flex: none;
+      border: 0;
+      border-radius: 999px;
+      background: var(--accent);
+      cursor: pointer;
+    }
+
+    .toggle::after {
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #f4f6fa;
+      content: "";
+    }
+
+    .form-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      padding-top: 17px;
+      border-top: 1px solid var(--border-soft);
+    }
+
+    .note {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      margin-top: 9px;
+      color: var(--text-tertiary);
+      font-size: 11px;
+      line-height: 1.45;
+    }
+
+    .note::before {
+      width: 5px;
+      height: 5px;
+      margin-top: 5px;
+      flex: none;
+      border-radius: 50%;
+      background: var(--accent);
+      content: "";
+    }
+
+    @media (max-width: 800px) {
+      .frame { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      .content { padding: 24px 20px; }
+      .task-row { grid-template-columns: 1fr auto; gap: 10px; }
+      .task-next { grid-column: 1 / -1; }
+      .field-grid { grid-template-columns: 1fr; }
+      .field.full { grid-column: auto; }
+    }
+
+    @media (max-width: 540px) {
+      .preview-bar, .page-head, .list-toolbar { align-items: stretch; flex-direction: column; }
+      .preview-bar, .frame { width: calc(100% - 24px); }
+      .task-row { grid-template-columns: 1fr; }
+      .row-actions { justify-content: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <header class="preview-bar">
+    <div class="preview-copy">
+      <h1>轮询任务 UI 设计稿 V1</h1>
+      <p>独立预览，不会修改当前插件。切换状态查看列表与编辑页。</p>
+    </div>
+    <div class="view-switch" aria-label="设计稿状态">
+      <button type="button" data-view-button="list" aria-pressed="true">任务列表</button>
+      <button type="button" data-view-button="editor" aria-pressed="false">编辑任务</button>
+    </div>
+  </header>
+
+  <main class="frame">
+    <aside class="sidebar">
+      <p class="sidebar-title">设置</p>
+      <button class="nav-item" type="button">通用设置</button>
+      <button class="nav-item" type="button">模型</button>
+      <button class="nav-item active" type="button">插件</button>
+      <button class="nav-item" type="button">Agent 预设</button>
+    </aside>
+
+    <section class="content">
+      <div class="page-head">
+        <div class="page-title">
+          <h2>插件</h2>
+          <p>配置和查看本部署已安装的插件。</p>
+        </div>
+        <button class="ghost" type="button">打开配置文件</button>
+      </div>
+
+      <div class="tabs" role="tablist">
+        <button class="tab" type="button">插件配置</button>
+        <button class="tab" type="button">插件列表</button>
+        <button class="tab active" type="button">轮询任务</button>
+      </div>
+
+      <div class="panel">
+        <section class="view active" data-view="list">
+          <div class="page-head">
+            <div class="page-title">
+              <h2>轮询任务</h2>
+              <p>按设定时间自动执行。任务会使用选定的模式和模型继续工作。</p>
+            </div>
+            <button class="primary" type="button" data-open-editor>新建任务</button>
+          </div>
+
+          <div class="list-toolbar">
+            <input class="search" type="search" placeholder="搜索任务">
+            <span class="count">5 个任务，4 个启用</span>
+          </div>
+
+          <ul class="task-list">
+            <li class="task-row">
+              <div class="task-main">
+                <div class="task-name-line"><span class="state-dot"></span><span class="task-name">新闻稿件轮询任务</span></div>
+                <div class="task-meta">工作日 10:00-18:00，每 1 小时</div>
+              </div>
+              <div class="task-next"><strong>今天 17:00</strong><br>下次执行 <span class="mode-label">标准模式</span></div>
+              <div class="row-actions">
+                <button class="ghost" type="button">运行</button>
+                <button class="secondary" type="button" data-open-editor>编辑</button>
+                <button class="icon-button" type="button" aria-label="更多操作">•••</button>
+              </div>
+            </li>
+            <li class="task-row">
+              <div class="task-main">
+                <div class="task-name-line"><span class="state-dot"></span><span class="task-name">协会稿件报送（含签名 PDF）</span></div>
+                <div class="task-meta">每周四 09:00</div>
+              </div>
+              <div class="task-next"><strong>8 月 27 日 09:00</strong><br>下次执行 <span class="mode-label custom">审稿模式 · 自定义</span></div>
+              <div class="row-actions">
+                <button class="ghost" type="button">运行</button>
+                <button class="secondary" type="button" data-open-editor>编辑</button>
+                <button class="icon-button" type="button" aria-label="更多操作">•••</button>
+              </div>
+            </li>
+            <li class="task-row">
+              <div class="task-main">
+                <div class="task-name-line"><span class="state-dot"></span><span class="task-name">素材管线：新闻亮点扫描</span></div>
+                <div class="task-meta">每周五 09:00</div>
+              </div>
+              <div class="task-next"><strong>8 月 28 日 09:00</strong><br>下次执行 <span class="mode-label">极简模式</span></div>
+              <div class="row-actions">
+                <button class="ghost" type="button">运行</button>
+                <button class="secondary" type="button" data-open-editor>编辑</button>
+                <button class="icon-button" type="button" aria-label="更多操作">•••</button>
+              </div>
+            </li>
+            <li class="task-row">
+              <div class="task-main">
+                <div class="task-name-line"><span class="state-dot paused"></span><span class="task-name">素材管线：求是拉取</span></div>
+                <div class="task-meta">每月 1 日和 16 日 09:00</div>
+              </div>
+              <div class="task-next"><strong>已停用</strong><br>无下次执行 <span class="mode-label">PTC 模式</span></div>
+              <div class="row-actions">
+                <button class="ghost" type="button">运行</button>
+                <button class="secondary" type="button" data-open-editor>编辑</button>
+                <button class="icon-button" type="button" aria-label="更多操作">•••</button>
+              </div>
+            </li>
+          </ul>
+        </section>
+
+        <section class="view" data-view="editor">
+          <div class="editor-head">
+            <button class="back" type="button" data-open-list>← 返回任务列表</button>
+            <h3>编辑轮询任务</h3>
+          </div>
+
+          <div class="form-section">
+            <p class="section-label">基本信息</p>
+            <div class="field-grid">
+              <div class="field full">
+                <label for="name">任务名称</label>
+                <input id="name" value="协会稿件报送（含签名 PDF）">
+              </div>
+              <div class="field full">
+                <label for="description">目标描述</label>
+                <input id="description" value="整理本周协会稿件并生成签名 PDF">
+              </div>
+            </div>
+          </div>
+
+          <div class="form-section">
+            <p class="section-label">执行方式</p>
+            <div class="field-grid">
+              <div class="field full">
+                <label>执行时间</label>
+                <div class="schedule-summary">
+                  <div><strong>每周四 09:00</strong><span>下次执行：8 月 27 日 09:00</span></div>
+                  <button class="ghost" type="button">修改</button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="mode">Agent 模式</label>
+                <select id="mode">
+                  <optgroup label="内置模式">
+                    <option>标准模式</option>
+                    <option>PTC 模式</option>
+                    <option>极简模式</option>
+                    <option>创造模式</option>
+                  </optgroup>
+                  <optgroup label="自定义模式">
+                    <option selected>审稿模式</option>
+                    <option>资料整理模式</option>
+                  </optgroup>
+                </select>
+                <p class="helper">列表会在打开编辑页时重新读取，新增的自定义模式无需重启。</p>
+              </div>
+              <div class="field">
+                <label for="model">模型</label>
+                <select id="model"><option>使用默认模型</option><option>DeepSeek-V4-Flash</option></select>
+                <p class="helper">不指定时跟随 Harness 当前默认设置。</p>
+              </div>
+            </div>
+            <div class="note">切换模式后，后续执行会使用新会话。旧会话和历史仍然保留。</div>
+          </div>
+
+          <div class="form-section">
+            <p class="section-label">任务内容</p>
+            <div class="field">
+              <label for="prompt">任务步骤</label>
+              <textarea id="prompt">检查本周待报送稿件，核对标题、日期和署名。完成后生成签名 PDF，并把结果整理到任务会话中。</textarea>
+            </div>
+          </div>
+
+          <div class="form-section">
+            <div class="toggle-line">
+              <div class="toggle-copy"><strong>启用任务</strong><span>关闭后保留设置，但不会自动执行。</span></div>
+              <button class="toggle" type="button" aria-label="启用任务" aria-pressed="true"></button>
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button class="ghost" type="button" data-open-list>取消</button>
+            <button class="primary" type="button">保存更改</button>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const buttons = [...document.querySelectorAll('[data-view-button]')]
+    const views = [...document.querySelectorAll('[data-view]')]
+
+    function show(name) {
+      views.forEach(view => view.classList.toggle('active', view.dataset.view === name))
+      buttons.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.viewButton === name)))
+    }
+
+    buttons.forEach(button => button.addEventListener('click', () => show(button.dataset.viewButton)))
+    document.querySelectorAll('[data-open-editor]').forEach(button => button.addEventListener('click', () => show('editor')))
+    document.querySelectorAll('[data-open-list]').forEach(button => button.addEventListener('click', () => show('list')))
+  </script>
+</body>
+</html>
