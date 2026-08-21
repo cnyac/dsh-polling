@@ -43,9 +43,8 @@ export interface Config {
    */
   dir?: string
   /**
-   * Whether to force the polling workspace back to the top of the sidebar
-   * list whenever it is moved away (default false — the workspace is pinned
-   * at creation only).
+   * Whether to move the polling workspace back to the top of the sidebar
+   * when the plugin starts and after a task is created (default true).
    */
   keepPinned?: boolean
 }
@@ -59,7 +58,7 @@ export interface Config {
  */
 export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   const dir = config.dir ?? dshHomePath(POLLING_DIR_NAME)
-  const keepPinned = config.keepPinned ?? false
+  const keepPinned = config.keepPinned ?? true
 
   const tasks = new TaskService(join(dir, 'tasks.json'))
   await tasks.init()

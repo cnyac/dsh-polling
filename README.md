@@ -86,7 +86,7 @@ dsh plugin --profile web add dsh-polling
   name: dsh-polling
   config:
     dir: 'D:\MyPolling'   # 轮询数据目录（默认 <dshHome>/polling）
-    keepPinned: true      # 是否一直把「轮询」工作区钉在侧边栏顶部（默认 false）
+    keepPinned: true      # 启动及新建任务后，把「轮询」工作区放回侧边栏顶部（默认 true）
 ```
 </details>
 
@@ -99,6 +99,8 @@ npm test                         # cron 解析与调度模型单测
 npm run build
 npm pack                         # 产出可分发的 tarball
 ```
+
+任务的模式列表直接读取当前 Harness 的 Agent 预设，因此系统内置模式和用户新增的自定义模式都可以选择。刚新增模式后，再打开新建或编辑面板即可刷新列表。
 
 设计文档见 [DESIGN.md](DESIGN.md)。有问题或想法，欢迎在 [Issues](https://github.com/cnyac/dsh-polling/issues) 或[官方社区帖子](https://github.com/deepseek-ai/deepseek-harness/discussions/1006)里聊。
 

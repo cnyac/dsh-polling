@@ -122,7 +122,7 @@ export function TaskAction({ sessionId, rpc, api, t }: TaskActionProps) {
     return () => { cancelled = true }
   }, [api])
 
-  /** Load display metadata for the task's immutable agent mode. */
+  /** Load display metadata for the task's agent mode. */
   useEffect(() => {
     let cancelled = false
     void loadPresetOptions(api).then(options => {
@@ -225,16 +225,18 @@ export function TaskAction({ sessionId, rpc, api, t }: TaskActionProps) {
     }
   }
 
-  const startEditing = (): void => {
+  const startEditing = async (): Promise<void> => {
     if (task === undefined || task === null) return
+    const freshPresetOptions = await loadPresetOptions(api)
+    setPresetOptions(freshPresetOptions)
     setDraftName(task.name)
     setDraftCron(task.cron)
     setDraftDescription(task.description)
     setDraftPrompt(task.prompt)
     setDraftAgentPreset(
       task.agentPreset
-        ?? presetOptions.find(option => option.isDefault)?.id
-        ?? presetOptions[0]?.id
+        ?? freshPresetOptions.find(option => option.isDefault)?.id
+        ?? freshPresetOptions[0]?.id
         ?? '',
     )
     setDraftModel(task.model ?? '')
@@ -361,11 +363,28 @@ export function TaskAction({ sessionId, rpc, api, t }: TaskActionProps) {
                       {draftAgentPreset !== '' && !presetOptions.some(option => option.id === draftAgentPreset)
                         ? <option value={draftAgentPreset}>{draftAgentPreset}</option>
                         : null}
-                      {presetOptions.map(option => (
-                        <option key={option.id} value={option.id} title={option.description}>
-                          {option.label}{option.isDefault ? ` · ${t('editor.modeDefault')}` : ''}
-                        </option>
-                      ))}
+                      {presetOptions.some(option => option.trust === 'system')
+                        ? (
+                          <optgroup label={t('editor.modeSystem')}>
+                            {presetOptions.filter(option => option.trust === 'system').map(option => (
+                              <option key={option.id} value={option.id} title={option.description}>
+                                {option.label}{option.isDefault ? ` · ${t('editor.modeDefault')}` : ''}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )
+                        : null}
+                      {presetOptions.some(option => option.trust === 'user')
+                        ? (
+                          <optgroup label={t('editor.modeUser')}>
+                            {presetOptions.filter(option => option.trust === 'user').map(option => (
+                              <option key={option.id} value={option.id} title={option.description}>
+                                {option.label}{option.isDefault ? ` · ${t('editor.modeDefault')}` : ''}
+                              </option>
+                            ))}
+                          </optgroup>
+                        )
+                        : null}
                     </select>
                     <small>{t('editor.modeSwitchHint')}</small>
                   </label>
@@ -448,7 +467,7 @@ export function TaskAction({ sessionId, rpc, api, t }: TaskActionProps) {
                     </button>
                   </li>
                   <li className={css.row}>
-                    <button type="button" disabled={busy} onClick={startEditing}>
+                    <button type="button" disabled={busy} onClick={() => void startEditing()}>
                       {t('menu.edit')}
                     </button>
                     <button type="button" className={css.danger} disabled={busy} onClick={() => void removeTask()}>

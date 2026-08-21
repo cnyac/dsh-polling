@@ -270,17 +270,19 @@ export function TasksSettingsTab({ t, rpc, api }: TasksSettingsTabProps) {
     await runAction(() => call('tasks/delete', { id: task.id }), t('delete.done'))
   }
 
-  const startEdit = (task: ClientTaskView): void => {
+  const startEdit = async (task: ClientTaskView): Promise<void> => {
     setError(undefined)
     setNotice(undefined)
+    const freshPresetOptions = await loadPresetOptions(api)
+    setPresetOptions(freshPresetOptions)
     setDraft({
       name: task.name,
       cron: task.cron,
       description: task.description,
       prompt: task.prompt,
       agentPreset: task.agentPreset
-        ?? presetOptions.find(option => option.isDefault)?.id
-        ?? presetOptions[0]?.id
+        ?? freshPresetOptions.find(option => option.isDefault)?.id
+        ?? freshPresetOptions[0]?.id
         ?? '',
       model: task.model ?? '',
       enabled: task.enabled,
@@ -288,12 +290,14 @@ export function TasksSettingsTab({ t, rpc, api }: TasksSettingsTabProps) {
     setEditing(task)
   }
 
-  const startNew = (): void => {
+  const startNew = async (): Promise<void> => {
     setError(undefined)
     setNotice(undefined)
+    const freshPresetOptions = await loadPresetOptions(api)
+    setPresetOptions(freshPresetOptions)
     const draft = emptyDraft()
-    const defaultPreset = presetOptions.find(option => option.isDefault)
-    setDraft({ ...draft, agentPreset: defaultPreset?.id ?? presetOptions[0]?.id ?? '' })
+    const defaultPreset = freshPresetOptions.find(option => option.isDefault)
+    setDraft({ ...draft, agentPreset: defaultPreset?.id ?? freshPresetOptions[0]?.id ?? '' })
     setEditing('new')
   }
 
@@ -352,7 +356,7 @@ export function TasksSettingsTab({ t, rpc, api }: TasksSettingsTabProps) {
           <div className={css.body}>
             <div className={css.page}>
               <div className={css.toolbar}>
-                <button type="button" className={css.primary} onClick={startNew}>
+                <button type="button" className={css.primary} onClick={() => void startNew()}>
                   {t('menu.new')}
                 </button>
                 {notice !== undefined ? <span className={css.notice}>{notice}</span> : null}
@@ -391,11 +395,28 @@ export function TasksSettingsTab({ t, rpc, api }: TasksSettingsTabProps) {
                   && !presetOptions.some(option => option.id === draft.agentPreset)
                   ? <option value={draft.agentPreset}>{draft.agentPreset}</option>
                   : null}
-                {presetOptions.map(option => (
-                  <option key={option.id} value={option.id} title={option.description}>
-                    {option.label}{option.isDefault ? ` · ${t('editor.modeDefault')}` : ''}
-                  </option>
-                ))}
+                {presetOptions.some(option => option.trust === 'system')
+                  ? (
+                    <optgroup label={t('editor.modeSystem')}>
+                      {presetOptions.filter(option => option.trust === 'system').map(option => (
+                        <option key={option.id} value={option.id} title={option.description}>
+                          {option.label}{option.isDefault ? ` · ${t('editor.modeDefault')}` : ''}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )
+                  : null}
+                {presetOptions.some(option => option.trust === 'user')
+                  ? (
+                    <optgroup label={t('editor.modeUser')}>
+                      {presetOptions.filter(option => option.trust === 'user').map(option => (
+                        <option key={option.id} value={option.id} title={option.description}>
+                          {option.label}{option.isDefault ? ` · ${t('editor.modeDefault')}` : ''}
+                        </option>
+                      ))}
+                    </optgroup>
+                  )
+                  : null}
               </select>
               {editing !== 'new' ? <small>{t('editor.modeSwitchHint')}</small> : null}
             </label>
@@ -472,7 +493,7 @@ export function TasksSettingsTab({ t, rpc, api }: TasksSettingsTabProps) {
                     <button type="button" disabled={busy} onClick={() => void toggleEnabled(task)}>
                       {task.enabled ? t('menu.toggle.disable') : t('menu.toggle.enable')}
                     </button>
-                    <button type="button" disabled={busy} onClick={() => startEdit(task)}>
+                    <button type="button" disabled={busy} onClick={() => void startEdit(task)}>
                       {t('menu.edit')}
                     </button>
                     <button type="button" className={css.danger} disabled={busy} onClick={() => void removeTask(task)}>

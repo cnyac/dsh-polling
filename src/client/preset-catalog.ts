@@ -8,6 +8,30 @@ export interface AgentPresetOption {
   readonly label: string
   readonly description?: string
   readonly isDefault: boolean
+  /** User presets are locally authored; system presets ship with Harness. */
+  readonly trust: 'system' | 'user'
+}
+
+/** Convert the live Harness roster into selectable options. */
+export function presetOptionsFromRoster(
+  presets: readonly {
+    readonly id: string
+    readonly trust: 'system' | 'user'
+    readonly name?: string
+    readonly description?: string
+    readonly isDefault: boolean
+    readonly broken?: string
+  }[],
+): readonly AgentPresetOption[] {
+  return presets
+    .filter(preset => preset.broken === undefined)
+    .map(preset => ({
+      id: preset.id,
+      label: preset.name ?? preset.id,
+      ...preset.description === undefined ? {} : { description: preset.description },
+      isDefault: preset.isDefault,
+      trust: preset.trust,
+    }))
 }
 
 /** Load the live Harness preset roster. Best-effort: failures yield no options. */
@@ -15,14 +39,7 @@ export async function loadPresetOptions(api: IApiClient): Promise<readonly Agent
   try {
     const response = await api.agentPresets.list({})
     if (!response.result.ok) return []
-    return response.result.value.presets
-      .filter(preset => preset.broken === undefined)
-      .map(preset => ({
-        id: preset.id,
-        label: preset.name ?? preset.id,
-        ...preset.description === undefined ? {} : { description: preset.description },
-        isDefault: preset.isDefault,
-      }))
+    return presetOptionsFromRoster(response.result.value.presets)
   } catch (error) {
     console.error('dsh-polling: agent preset catalog failed', error)
     return []

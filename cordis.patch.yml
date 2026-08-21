@@ -8,4 +8,4 @@
     - id: polling
       name: dsh-polling
       config:
-        keepPinned: false
+        keepPinned: true
