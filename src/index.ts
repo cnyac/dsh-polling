@@ -13,7 +13,7 @@ import type { Context } from '@deepseek-ai/cordis'
 import type {} from '@deepseek-ai/dsh-agent-presets'
 import { dshHomePath } from '@deepseek-ai/dsh-home-paths'
 import type {} from '@deepseek-ai/dsh-session-persistence'
-import { registerPollingRpc } from './routes.ts'
+import { registerPollingRpcLifecycle } from './routes.ts'
 import { PollingScheduler } from './scheduler.ts'
 import { PollingService } from './service.ts'
 import { TaskService } from './task-service.ts'
@@ -66,19 +66,21 @@ export async function apply(ctx: Context, config: Config = {}): Promise<void> {
   const scheduler = new PollingScheduler(ctx, tasks, dir)
   const service = new PollingService(ctx, tasks, scheduler, dir, keepPinned)
 
-  // Register effects: dispose tools/RPC on unload; stop the scheduler last.
+  // Register the always-available host plane; stop the scheduler last.
   ctx.effect(() => {
     const disposeTools = registerPollingTools(ctx, service)
-    const disposeRpc = registerPollingRpc(ctx, service)
     const disposeRequestOverride = scheduler.registerRequestOverride()
     scheduler.start()
     return async () => {
       disposeTools()
       disposeRequestOverride()
-      await disposeRpc()
       await scheduler.dispose()
     }
   }, 'polling.lifecycle()')
+
+  // Connection is optional for headless operation and may activate after this
+  // plugin. Cordis injection owns the ordering and route disposal.
+  registerPollingRpcLifecycle(ctx, service)
 
   // Ensure the workspace registration exists once `workspaceRegistry` is
   // ready (newly created registrations land at the top of the sidebar
