@@ -10,7 +10,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import { resolveSessionPreset } from '@deepseek-ai/dsh-agent-presets'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { SessionId } from '@deepseek-ai/dsh-session'
 import type { PollingTask, PollingRunOutcome } from './domain.ts'
@@ -22,6 +21,22 @@ import { ensurePollingWorkspace } from './workspace.ts'
 
 /** Largest delay Node timers represent without clamping. */
 const MAX_TIMER_DELAY_MS = 2_147_483_647
+
+/** Reconstruct the selected preset without a runtime-private package export. */
+function resolveSessionPreset(session: {
+  readonly header: { readonly agentPreset?: string }
+  readonly events: readonly unknown[]
+}): string | undefined {
+  for (let index = session.events.length - 1; index >= 0; index -= 1) {
+    const event = session.events[index] as {
+      readonly type?: unknown
+      readonly data?: { readonly agentPreset?: unknown }
+    }
+    if (event?.type === 'agent-preset/selected'
+      && typeof event.data?.agentPreset === 'string') return event.data.agentPreset
+  }
+  return session.header.agentPreset
+}
 
 /** The current wall clock in RFC 3339 UTC. */
 function nowIso(): string {

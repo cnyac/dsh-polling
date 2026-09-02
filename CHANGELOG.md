@@ -2,6 +2,14 @@
 
 本项目遵循 [Semantic Versioning](https://semver.org/lang/zh-CN/)。
 
+## [0.4.5] - 2026-09-02
+
+### 修复
+
+- 通过 Cordis `connection` 注入注册 `/polling` 浏览器 RPC，消除宿主加载顺序导致的静默缺路由。
+- 注入完成后若仍缺少 Connection 服务则明确失败，不再让 Web UI 延迟暴露 HTTP 405。
+- 兼容 DSH 0.1.2，不再依赖运行时未公开的 preset 辅助函数。
+
 ## [0.4.3] - 2026-08-21
 
 ### 新增

@@ -66,8 +66,7 @@ function err(message: string): RpcResult<never> {
 export function registerPollingRpc(ctx: Context, service: PollingService): () => Promise<void> {
   const connection = ctx.get('connection') as { readonly rpc: HostConnectionRpc } | undefined
   if (connection === undefined) {
-    // No web transport composed (e.g. headless); the model tools still work.
-    return async () => {}
+    throw new Error('polling: connection injection completed without a connection service')
   }
   const handlers = buildHandlers(service)
   return connection.rpc.handle(
@@ -83,4 +82,18 @@ export function registerPollingRpc(ctx: Context, service: PollingService): () =>
     },
     { authority: 'loopback' },
   )
+}
+
+/**
+ * Register the browser RPC channel when the optional web Connection service
+ * becomes available. Headless deployments keep tools and scheduling without
+ * racing plugin activation; web deployments cannot silently lose their route.
+ */
+export function registerPollingRpcLifecycle(ctx: Context, service: PollingService): void {
+  ctx.inject(['connection'], (connectionCtx: Context) => {
+    connectionCtx.effect(
+      () => registerPollingRpc(connectionCtx, service),
+      'polling.rpc()',
+    )
+  })
 }
